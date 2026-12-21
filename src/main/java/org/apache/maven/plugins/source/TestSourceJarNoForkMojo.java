@@ -18,7 +18,6 @@
  */
 package org.apache.maven.plugins.source;
 
-import java.nio.file.Path;
 import java.util.Collections;
 import java.util.List;
 
@@ -47,10 +46,9 @@ public class TestSourceJarNoForkMojo extends AbstractSourceJarMojo {
     /**
      * {@inheritDoc}
      */
-    protected List<Path> getSources(Project p) {
+    protected List<SourceRoot> getSources(Project p) {
         return projectManager
                 .getEnabledSourceRoots(p, ProjectScope.TEST, Language.JAVA_FAMILY)
-                .map(SourceRoot::directory)
                 .toList();
     }
 

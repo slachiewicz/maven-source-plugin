@@ -262,10 +262,10 @@ public abstract class AbstractSourceJarMojo implements Mojo {
 
     /**
      * @param p {@link Project} not null
-     * @return the compile or test sources
+     * @return the compile or test source roots
      * @throws MojoException in case of an error.
      */
-    protected abstract List<Path> getSources(Project p) throws MojoException;
+    protected abstract List<SourceRoot> getSources(Project p) throws MojoException;
 
     /**
      * @param p {@link Project} not null
@@ -391,9 +391,32 @@ public abstract class AbstractSourceJarMojo implements Mojo {
             }
         }
 
-        for (Path sourceDirectory : getSources(project)) {
-            if (Files.exists(sourceDirectory)) {
-                addDirectory(archiver, sourceDirectory, getCombinedIncludes(null), getCombinedExcludes(null));
+        // As in the compiler plugin, the lowest declared release is the base of the archive.
+        // Keep roots without a target version (including generated sources) at the root.
+        record Source(Path directory, int release) {}
+
+        List<Source> sources = new ArrayList<>();
+        int baseRelease = Integer.MAX_VALUE;
+        for (SourceRoot root : getSources(project)) {
+            if (Files.exists(root.directory())) {
+                int release = root.targetVersion()
+                        .map(version -> Runtime.Version.parse(version.toString()).feature())
+                        .orElse(0);
+                if (release > 0) {
+                    baseRelease = Math.min(baseRelease, release);
+                }
+                sources.add(new Source(root.directory(), release));
+            }
+        }
+
+        for (Source source : sources) {
+            String[] sourceIncludes = getCombinedIncludes(null);
+            String[] sourceExcludes = getCombinedExcludes(null);
+            if (source.release() > baseRelease) {
+                String prefix = "META-INF/versions/" + source.release() + "/";
+                addDirectory(archiver, source.directory(), prefix, sourceIncludes, sourceExcludes);
+            } else {
+                addDirectory(archiver, source.directory(), sourceIncludes, sourceExcludes);
             }
         }
 
